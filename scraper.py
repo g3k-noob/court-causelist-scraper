@@ -2,10 +2,7 @@ import requests
 from bs4 import BeautifulSoup
 import pandas as pd
 
-# --- THE FIX IS HERE ---
-# This is the new, correct URL for the cause list page.
 BASE_URL = "https://bombayhighcourt.nic.in/causelist/display_causelist.php"
-# The old URL was "causelist_action.php"
 
 def get_cause_list(date_str):
     """
@@ -22,45 +19,32 @@ def get_cause_list(date_str):
     try:
         response = requests.get(BASE_URL, params=params, timeout=20)
         response.raise_for_status()
-
         soup = BeautifulSoup(response.text, 'html.parser')
-        table = soup.find('table', {'border': '1', 'cellspacing': '1', 'cellpadding': '1'})
         
+        table = soup.find('table', {'border': '1', 'cellspacing': '1', 'cellpadding': '1'})
         if not table:
             print("Request successful, but no cause list table was found for this date.")
             return None
 
-        # --- Data Extraction Logic (This part was already correct) ---
         records = []
-        rows = table.find_all('tr')[1:] 
-
+        rows = table.find_all('tr')[1:] # Skip the header row
         for row in rows:
             cells = row.find_all('td')
             if len(cells) >= 5:
-                sr_no = cells[0].text.strip()
-                case_details = cells[1].text.strip()
-                petitioner = cells[2].text.strip()
-                respondent = cells[3].text.strip()
-                advocate = cells[4].text.strip()
-                
                 pdf_link_tag = cells[0].find('a')
-                pdf_url = pdf_link_tag['href'] if pdf_link_tag else "Not Available"
-
                 records.append({
-                    "Sr. No.": sr_no,
-                    "Case": case_details,
-                    "Petitioner(s)": petitioner,
-                    "Respondent(s)": respondent,
-                    "Advocate(s)": advocate,
-                    "PDF Link": pdf_url
+                    "Sr. No.": cells[0].text.strip(),
+                    "Case": cells[1].text.strip(),
+                    "Petitioner(s)": cells[2].text.strip(),
+                    "Respondent(s)": cells[3].text.strip(),
+                    "Advocate(s)": cells[4].text.strip(),
+                    "PDF Link": pdf_link_tag['href'] if pdf_link_tag else "Not Available"
                 })
         
         if not records:
-             print("Table found, but no records could be parsed.")
              return None
 
-        df = pd.DataFrame(records)
-        return df
+        return pd.DataFrame(records)
 
     except requests.exceptions.RequestException as e:
         print(f"An error occurred while fetching data: {e}")
